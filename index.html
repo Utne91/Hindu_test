@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stigespill – Hinduismen (50 felt)</title>
+<style>
+  :root{
+    --bg:#f7f7fb;
+    --ink:#111;
+    --muted:#555;
+    --primary:#2563eb;
+    --ok:#16a34a;
+    --bad:#dc2626;
+    --board:#ffffff;
+    --tile:#f1f5f9;
+    --ladder:#22c55e;
+    --snake:#ef4444;
+    --p1:#0ea5e9;
+    --p2:#a855f7;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.4;
+  }
+  header{
+    padding:16px 20px;
+    display:flex; gap:12px; align-items:center; justify-content:space-between;
+    border-bottom:1px solid #e5e7eb;
+    position:sticky; top:0; background:var(--bg); z-index:5;
+  }
+  header h1{font-size:20px; margin:0;}
+  .wrap{
+    display:grid; grid-template-columns: 320px 1fr; gap:16px;
+    padding:16px;
+  }
+  @media (max-width: 900px){
+    .wrap{grid-template-columns:1fr}
+  }
+  .card{
+    background:var(--board);
+    border:1px solid #e5e7eb;
+    border-radius:16px;
+    padding:16px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.03);
+  }
+  .controls label{display:block; font-size:14px; color:var(--muted); margin-bottom:6px;}
+  .controls .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  button, select{
+    border:1px solid #e5e7eb; background:white; color:var(--ink);
+    padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600;
+  }
+  button.primary{background:var(--primary); color:white; border-color:transparent;}
+  button.ok{background:var(--ok); color:white; border-color:transparent;}
+  button.bad{background:var(--bad); color:white; border-color:transparent;}
+  button:disabled{opacity:.6; cursor:not-allowed}
+  .log{
+    background:#0f172a; color:#e2e8f0; border-radius:12px; padding:10px 12px; height:160px; overflow:auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px;
+  }
+  .board{
+    background:var(--board);
+    border:1px solid #e5e7eb;
+    border-radius:16px;
+    padding:16px;
+    display:grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-auto-rows: 64px;
+    gap:8px;
+    position:relative;
+  }
+  .tile{
+    background:var(--tile);
+    border-radius:12px;
+    display:flex; align-items:flex-start; justify-content:space-between;
+    padding:6px;
+    position:relative;
+    font-weight:700; font-size:14px;
+  }
+  .tile small{font-weight:600; color:var(--muted);}
+  .tile .marker{
+    position:absolute; inset:0; border-radius:12px; pointer-events:none;
+    background: linear-gradient(135deg, rgba(34,197,94,0.12), rgba(239,68,68,0.12));
+    opacity:.0;
+  }
+  .tile.ladder .marker{opacity:.4}
+  .tile.snake .marker{opacity:.4}
+  .players{
+    position:absolute; inset:16px; pointer-events:none;
+  }
+  .pawn{
+    width:22px; height:22px; border-radius:50%; position:absolute;
+    border:2px solid #0b1020; box-shadow:0 2px 6px rgba(0,0,0,.2);
+  }
+  .p1{background:var(--p1)}
+  .p2{background:var(--p2)}
+  .hud{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px}
+  .tag{
+    background:#eef2ff; color:#3730a3; padding:6px 10px; border-radius:999px; font-weight:700; font-size:12px;
+    border:1px solid #c7d2fe;
+  }
+  /* Modal */
+  dialog{
+    width:min(720px, 92vw);
+    border:none; border-radius:16px; padding:0; overflow:hidden;
+    box-shadow:0 20px 80px rgba(0,0,0,.25);
+  }
+  dialog::backdrop{background:rgba(2,6,23,.6)}
+  .modal-head{padding:14px 16px; background:#111827; color:#f9fafb; display:flex; justify-content:space-between; align-items:center}
+  .modal-body{padding:16px; background:white}
+  .qtext{font-size:20px; font-weight:800; margin:0 0 12px}
+  .answers{display:grid; gap:10px}
+  .answers button{display:flex; align-items:center; justify-content:flex-start; gap:10px}
+  .answers .index{width:24px; height:24px; border-radius:8px; border:1px solid #e5e7eb; display:inline-grid; place-items:center; font-weight:800;}
+  .answers button[aria-pressed="true"]{outline:3px solid #111827}
+  .answers button.correct{background:#dcfce7; border-color:#16a34a}
+  .answers button.wrong{background:#fee2e2; border-color:#ef4444}
+  .modal-foot{display:flex; gap:8px; padding:14px 16px; border-top:1px solid #e5e7eb; background:#f8fafc}
+  .muted{color:var(--muted); font-size:12px}
+  .help{font-size:13px; color:var(--muted)}
+  /* Dysleksi-vennlig toggle */
+  .dys-toggle{margin-left:auto; display:flex; align-items:center; gap:6px}
+  .dys-toggle input{width:1.1rem; height:1.1rem}
+  .dys{font-family: "OpenDyslexic", system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;}
+  @font-face{
+    font-family:"OpenDyslexic";
+    src: local("OpenDyslexic Regular"), local("OpenDyslexic"), url('https://cdn.jsdelivr.net/gh/antijingoist/open-dyslexic/regulated/otf/OpenDyslexic-Regular.otf') format('opentype');
+    font-display: swap;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Stigespill – Hinduismen (50 felt)</h1>
+    <div class="dys-toggle">
+      <label for="dys">Dysleksivennlig font</label>
+      <input id="dys" type="checkbox" aria-label="Slå av/på dysleksivennlig font" />
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="card controls" aria-label="Kontroller">
+      <label><strong>Antall spillere:</strong></label>
+      <div class="row">
+        <select id="players">
+          <option value="1">1 spiller</option>
+          <option value="2" selected>2 spillere</option>
+        </select>
+        <button id="newGame" class="primary">Ny runde</button>
+      </div>
+
+      <div class="hud" aria-live="polite">
+        <span class="tag" id="turnTag">Tur: Spiller 1 🔵</span>
+        <span class="tag">Mål: felt 50</span>
+        <button id="roll" class="ok">Trill terning 🎲</button>
+        <span class="tag" id="diceVal">Terning: –</span>
+      </div>
+
+      <h3>Regler (kort)</h3>
+      <ul>
+        <li>Trill terning og flytt.</li>
+        <li>Landet du på en <b>stige</b>? Du klatrer opp.</li>
+        <li>Landet du på en <b>slange</b>? Du sklir ned.</li>
+        <li>Der du stopper, får du et <b>spørsmål</b>.</li>
+        <li><b>Riktig</b> svar: du blir stående. <b>Feil</b>: gå <b>2 felt tilbake</b>.</li>
+        <li>Førstemann til <b>50</b> vinner (du må ikke treffe nøyaktig).</li>
+      </ul>
+
+      <h3>Tips til lærer</h3>
+      <p class="help">Bytt ut spørsmålsbanken nederst i koden. Behold formatet <code>{text, options[4], correctIndex}</code>. Svaralternativer stokkes automatisk.</p>
+
+      <h3>Logg</h3>
+      <div id="log" class="log" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-label="Spillebrett">
+      <div id="board" class="board" role="grid" aria-label="Brett med 50 ruter"></div>
+      <div class="players" aria-hidden="true">
+        <div id="pawn1" class="pawn p1" title="Spiller 1"></div>
+        <div id="pawn2" class="pawn p2" title="Spiller 2"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Spørsmål modal -->
+  <dialog id="qModal" aria-label="Spørsmål">
+    <div class="modal-head">
+      <strong>Quiz-spørsmål</strong>
+      <button id="closeModal" aria-label="Lukk">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="qText" class="qtext">Spørsmålstekst</p>
+      <div id="answers" class="answers"></div>
+      <p id="feedback" class="muted" aria-live="polite"></p>
+    </div>
+    <div class="modal-foot">
+      <button id="confirm" class="primary" disabled>Bekreft svar</button>
+      <button id="skip" title="Hopp over spørsmål (for testing)">Hopp over</button>
+      <span class="muted" style="margin-left:auto">Riktig = stå. Feil = 2 tilbake.</span>
+    </div>
+  </dialog>
+
+<script>
+// ---------- Spillelogikk ----------
+
+// Brettparameter
+const SIZE = 50; // mål
+const COLS = 10; // 10 x 5 grid
+
+// Stiger (opp) og slanger (ned). Juster fritt.
+const ladders = {
+  3: 11,
+  6: 17,
+  14: 29,
+  20: 34,
+  23: 37,
+  28: 45,
+};
+const snakes = {
+  15: 7,
+  21: 12,
+  26: 19,
+  33: 22,
+  39: 31,
+  44: 30,
+  48: 36
+};
+
+// Spillerdata
+let playerCount = 2;
+const state = {
+  positions: [0,0],
+  turn: 0,
+  moving: false,
+  awaitingAnswer: false
+};
+
+// Elementer
+const boardEl = document.getElementById('board');
+const pawn1 = document.getElementById('pawn1');
+const pawn2 = document.getElementById('pawn2');
+const logEl  = document.getElementById('log');
+const rollBtn= document.getElementById('roll');
+const diceVal= document.getElementById('diceVal');
+const turnTag= document.getElementById('turnTag');
+const playersSelect = document.getElementById('players');
+const newGame = document.getElementById('newGame');
+const dys = document.getElementById('dys');
+
+// Modal elementer
+const qModal = document.getElementById('qModal');
+const qText = document.getElementById('qText');
+const answersEl = document.getElementById('answers');
+const feedbackEl = document.getElementById('feedback');
+const confirmBtn = document.getElementById('confirm');
+const skipBtn = document.getElementById('skip');
+const closeModalBtn = document.getElementById('closeModal');
+
+// ---------- Bretttegning ----------
+function drawBoard(){
+  boardEl.innerHTML = '';
+  boardEl.style.gridTemplateRows = `repeat(${Math.ceil(SIZE / 10)}, 64px)`;
+
+  for(let i=1; i<=SIZE; i++){
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.setAttribute('role','gridcell');
+    tile.setAttribute('aria-label', 'Felt ' + i);
+    tile.dataset.num = i;
+    const num = document.createElement('span');
+    num.textContent = i;
+    const info = document.createElement('small');
+    info.textContent = '';
+    const marker = document.createElement('div');
+    marker.className = 'marker';
+    tile.append(num, info, marker);
+
+    if(ladders[i]){
+      tile.classList.add('ladder');
+      info.textContent = '⤴︎ ' + ladders[i];
+    }
+    if(snakes[i]){
+      tile.classList.add('snake');
+      info.textContent = '⤵︎ ' + snakes[i];
+    }
+    boardEl.appendChild(tile);
+  }
+}
+
+function placePawns(){
+  const rect = boardEl.getBoundingClientRect();
+  const tiles = [...boardEl.children];
+  function place(pawn, pos, offsetIndex){
+    const n = Math.max(1, Math.min(SIZE, pos));
+    const tile = tiles[n-1];
+    const tRect = tile.getBoundingClientRect();
+    const bx = tRect.left - rect.left;
+    const by = tRect.top - rect.top;
+    const x = bx + 6 + (offsetIndex*24);
+    const y = by + 32;
+    pawn.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  if(playerCount>=1){
+    if(state.positions[0]===0){
+      pawn1.style.transform = `translate(-9999px, -9999px)`;
+    } else place(pawn1, state.positions[0], 0);
+  }
+  if(playerCount>=2){
+    if(state.positions[1]===0){
+      pawn2.style.transform = `translate(-9999px, -9999px)`;
+    } else place(pawn2, state.positions[1], 1);
+  } else {
+    pawn2.style.transform = `translate(-9999px, -9999px)`;
+  }
+}
+
+// ---------- Hjelp/Logg ----------
+function log(msg){
+  const time = new Date().toLocaleTimeString('no-NO',{hour:'2-digit', minute:'2-digit'});
+  logEl.textContent += `[${time}] ${msg}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setTurnTag(){
+  const who = state.turn===0 ? 'Spiller 1 🔵' : 'Spiller 2 🟣';
+  turnTag.textContent = 'Tur: ' + who;
+}
+
+// ---------- Bevegelse ----------
+function rollDice(){
+  if(state.moving || state.awaitingAnswer) return;
+  const val = Math.floor(Math.random()*6)+1;
+  diceVal.textContent = 'Terning: ' + val;
+  move(val);
+}
+
+function move(steps){
+  state.moving = true;
+  const p = state.turn;
+  let pos = state.positions[p];
+  pos = Math.min(SIZE, pos + steps);
+  const over50 = state.positions[p] + steps > SIZE;
+  state.positions[p] = pos;
+  log((p===0?'Spiller 1':'Spiller 2') + ' flyttet til ' + pos + (over50?' (overkast ignorert)':'') );
+  placePawns();
+
+  if(ladders[pos]){
+    state.positions[p] = ladders[pos];
+    log('Stige! Opp til ' + state.positions[p]);
+    placePawns();
+  } else if(snakes[pos]){
+    state.positions[p] = snakes[pos];
+    log('Slange! Ned til ' + state.positions[p]);
+    placePawns();
+  }
+
+  if(state.positions[p] >= SIZE){
+    win(p);
+    return;
+  }
+
+  askQuestionFor(p);
+}
+
+function win(p){
+  state.moving=false;
+  rollBtn.disabled = true;
+  const who = p===0 ? 'Spiller 1 🔵' : 'Spiller 2 🟣';
+  log('🎉 ' + who + ' vant!');
+  alert('🎉 ' + who + ' vant!');
+}
+
+// ---------- Spørsmålshåndtering ----------
+let questionDeck = [];
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// ——— Hinduismen: enkel spørsmålsbank (40 spørsmål) ———
+const questionBank = [
+  {text:"Hva er et «mandir»?", options:["Et hindutempel","En kirke","En moské","En skole"], correctIndex:0},
+  {text:"Hvor bor de fleste hinduer?", options:["India","Norge","Italia","Brasil"], correctIndex:0},
+  {text:"Hva heter den hellige elven for mange hinduer?", options:["Nilen","Ganges (Ganga)","Donau","Amazonas"], correctIndex:1},
+  {text:"Hva betyr «karma» i enkelttale?", options:["Konsekvens av handlinger","Et krydder","En dans","En høytid"], correctIndex:0},
+  {text:"Hva betyr «samsara»?", options:["Kretsløp av gjenfødsel","En gud","Et tempel","En prest"], correctIndex:0},
+  {text:"Hva kalles målet om å bli frigjort fra gjenfødsel?", options:["Moksha","Yoga","Mantra","Puja"], correctIndex:0},
+  {text:"Hva er «atman»?", options:["Sjel/indre liv","En gud","En by","En hellig bok"], correctIndex:0},
+  {text:"Hva er «puja»?", options:["Bønn/ritual","En dans","En festmat","En gudestatue"], correctIndex:0},
+  {text:"Hva heter tegnet mange har i panna under bønn?", options:["Tilak/tilaka","Stjerne","Kors","Ring"], correctIndex:0},
+  {text:"Hva er «aarti» i en puja?", options:["Lysseremoni","Høytid med farger","Høytlesning","Faste"], correctIndex:0},
+  {text:"Hva kalles det kjente symbolet som ser ut som 3 og står for lyd/verdensklang?", options:["Om/Aum","Yin-yang","Kors","Davidsstjerne"], correctIndex:0},
+  {text:"Hva er Vedaene?", options:["Hellige skrifter","En gudefamilie","En dans","En hellig by"], correctIndex:0},
+  {text:"Hvilken tekst er en del av Mahabharata og er svært viktig?", options:["Bhagavadgita","Koranen","Toraen","Dhammapada"], correctIndex:0},
+  {text:"Hvilken tekst handler om Rama og Sita?", options:["Ramayana","Edda","Tripitaka","Zohar"], correctIndex:0},
+  {text:"Hva er «Bhakti»?", options:["Hengivenhet/kjærlighet til Gud","En matrett","En klesdrakt","En elv"], correctIndex:0},
+  {text:"Hvilket dyr regnes som hellig for mange hinduer?", options:["Ku","Hund","Hest","Geit"], correctIndex:0},
+  {text:"Hva heter guden med elefanthode?", options:["Ganesha","Shiva","Vishnu","Hanuman"], correctIndex:0},
+  {text:"Hvem blir ofte kalt verdens opprettholder?", options:["Vishnu","Shiva","Brahma","Durga"], correctIndex:0},
+  {text:"Hvem forbindes med å skape (i trimurti)?", options:["Brahma","Shiva","Krishna","Lakshmi"], correctIndex:0},
+  {text:"Hvem forbindes ofte med å ødelegge/fornye?", options:["Shiva","Vishnu","Ganesha","Sarasvati"], correctIndex:0},
+  {text:"Hva kalles Vishnus kjente jordiske skikkelser (f.eks. Rama, Krishna)?", options:["Avatarer","Munker","Prester","Profeter"], correctIndex:0},
+  {text:"Hva kalles en prest i et hindutempel?", options:["Brahmin","Imam","Prest","Rabbiner"], correctIndex:0},
+  {text:"Hva er vanlig å gjøre før man går inn i et mandir?", options:["Ta av sko","Ta på hatt","Hoppe tre ganger","Klappe"], correctIndex:0},
+  {text:"Hvor kan hinduer be?", options:["Både hjemme og i tempel","Bare i tempel","Bare ute","Bare i gruppe"], correctIndex:0},
+  {text:"Hva betyr «yoga» i religionen?", options:["Øvelse for kropp og sinn","Bare sport","Bare pusting","Et musikkspill"], correctIndex:0},
+  {text:"Hva heter lysfesten der mange tenner lamper og feirer godt over vondt?", options:["Diwali","Holi","Jul","Id"], correctIndex:0},
+  {text:"Hva heter fargefesten der man kaster farger?", options:["Holi","Diwali","Påske","Raksha Bandhan"], correctIndex:0},
+  {text:"Hva er vanlig matregel for mange hinduer?", options:["Ikke spise oksekjøtt","Alltid spise fisk","Aldri spise grønnsaker","Kun spise ris"], correctIndex:0},
+  {text:"Hvilket språk er mange gamle hindu-tekster skrevet på?", options:["Sanskrit","Latin","Arabisk","Hebraisk"], correctIndex:0},
+  {text:"Hva er «Ganga» et annet navn for?", options:["Ganges","En gud","En høytid","En by"], correctIndex:0},
+  {text:"Hvilken by ved Ganges er særlig hellig for mange?", options:["Varanasi","Delhi","Mumbai","Chennai"], correctIndex:0},
+  {text:"Hva betyr «darshan» i tempelet?", options:["Å se og bli sett av det guddommelige","Å løpe rundt tempelet","Å spise hellig mat","Å gi gaver"], correctIndex:0},
+  {text:"Hva er «prasad»?", options:["Velsignet mat delt ut etter bønn","En dans","En klesdrakt","Et instrument"], correctIndex:0},
+  {text:"Hva er «bindi»?", options:["Prikk/smykke i panna","Hodeplagg","Armbånd","Røykelse"], correctIndex:0},
+  {text:"Hva er «røykelse» brukt til i puja?", options:["Skape god duft og stemning","Matlaging","Slukke lys","Måle tid"], correctIndex:0},
+  {text:"Hva handler «kaste» historisk om?", options:["Sosiale grupper/yrker i samfunnet","Hvilket dyr man eier","Hvor man bor","Hvilke sko man bruker"], correctIndex:0},
+  {text:"Er det lov å diskriminere etter kaste i India i dag?", options:["Nei, det er ulovlig","Ja, alltid lov","Bare i templer","Det finnes ingen regler"], correctIndex:0},
+  {text:"Hva kan god karma komme av?", options:["Gode handlinger","Dårlige handlinger","Å rope høyt","Å sove lenge"], correctIndex:0},
+  {text:"Hva er en «mantra»?", options:["Hellig lyd/ord som gjentas","En dans","En gudestatue","En tromme"], correctIndex:0},
+  {text:"Hvilket land utenom India har mange hinduer?", options:["Nepal","Sverige","Peru","Island"], correctIndex:0}
+];
+
+function resetDeck(){
+  questionDeck = shuffle([...questionBank]);
+}
+
+function getNextQuestion(){
+  if(questionDeck.length===0) resetDeck();
+  return questionDeck.pop();
+}
+
+let currentQuestion = null;
+let chosenIndex = null;
+
+function askQuestionFor(playerIndex){
+  state.awaitingAnswer = true;
+  currentQuestion = getNextQuestion();
+  chosenIndex = null;
+  feedbackEl.textContent = '';
+  confirmBtn.disabled = true;
+
+  qText.textContent = currentQuestion.text;
+
+  const idxs = shuffle([0,1,2,3]);
+  answersEl.innerHTML = '';
+  idxs.forEach((i,btnIdx)=>{
+    const btn = document.createElement('button');
+    btn.setAttribute('type','button');
+    btn.setAttribute('aria-pressed','false');
+    btn.dataset.originalIndex = i;
+    btn.innerHTML = `<span class="index">${String.fromCharCode(65+btnIdx)}</span> ${currentQuestion.options[i]}`;
+    btn.onclick = ()=>{
+      [...answersEl.children].forEach(b=>b.setAttribute('aria-pressed','false'));
+      btn.setAttribute('aria-pressed','true');
+      chosenIndex = i;
+      confirmBtn.disabled = false;
+    };
+    answersEl.appendChild(btn);
+  });
+
+  qModal.showModal();
+
+  confirmBtn.onclick = ()=>{
+    const correct = chosenIndex === currentQuestion.correctIndex;
+    [...answersEl.children].forEach(b=>{
+      const oi = Number(b.dataset.originalIndex);
+      if(oi===currentQuestion.correctIndex) b.classList.add('correct');
+      if(oi===chosenIndex && !correct) b.classList.add('wrong');
+    });
+    feedbackEl.textContent = correct ? "Riktig! Du blir stående." : "Feil. Gå 2 felt tilbake.";
+    setTimeout(()=>{
+      qModal.close();
+      endQuestion(playerIndex, correct);
+    }, 850);
+  };
+
+  skipBtn.onclick = ()=>{
+    qModal.close();
+    endQuestion(playerIndex, true);
+  };
+
+  closeModalBtn.onclick = ()=>{
+    qModal.close();
+    endQuestion(playerIndex, true);
+  }
+}
+
+function endQuestion(playerIndex, correct){
+  state.awaitingAnswer = false;
+  if(!correct){
+    state.positions[playerIndex] = Math.max(0, state.positions[playerIndex]-2);
+    placePawns();
+    log((playerIndex===0?'Spiller 1':'Spiller 2') + ' går 2 tilbake til ' + state.positions[playerIndex]);
+  }
+  state.turn = (state.turn + 1) % playerCount;
+  setTurnTag();
+  state.moving = false;
+}
+
+// ---------- Init og kontroller ----------
+function newRound(){
+  playerCount = Number(playersSelect.value);
+  state.positions = [0,0];
+  state.turn = 0;
+  state.moving = false;
+  state.awaitingAnswer = false;
+  diceVal.textContent = 'Terning: –';
+  rollBtn.disabled = false;
+  drawBoard();
+  placePawns();
+  setTurnTag();
+  resetDeck();
+  logEl.textContent = '';
+  log('Ny runde! ' + (playerCount===1?'1 spiller.':'2 spillere.'));
+}
+
+rollBtn.addEventListener('click', rollDice);
+newGame.addEventListener('click', newRound);
+playersSelect.addEventListener('change', newRound);
+window.addEventListener('resize', placePawns);
+window.addEventListener('load', ()=>{
+  newRound();
+});
+
+// Dysleksivennlig font-toggle
+dys.addEventListener('change', (e)=>{
+  document.body.classList.toggle('dys', e.target.checked);
+});
+</script>
+</body>
+</html>
